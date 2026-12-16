@@ -27,6 +27,7 @@
 				#mail-editor-reference-message-container
             `,
             blockquote: 'blockquote[style*="border-left"]',
+            messageBody: '.ticket-note-typography',
             navbarList: '#navbar-body > ul.nav-list'
         },
         button: {
@@ -104,7 +105,7 @@
         repriseDivs.forEach((div, index) => {
             div.style.display = 'none';
             const nextDiv = repriseDivs[index + 1];
-            hideContent(div, nextDiv || null, message);
+            hideContent(div, nextDiv || null, div.closest(CONFIG.selectors.messageBody) || message);
         });
 
         blockquotes.forEach(bq => {
