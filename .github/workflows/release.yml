@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check versions match tag
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          MANIFEST_VERSION=$(jq -r .version extension/manifest.json)
+          USERSCRIPT_VERSION=$(grep -oP '^// @version\s+\K\S+' "userscript/Freshdesk History Cleaner.user.js" | tr -d '\r')
+          echo "Tag: $TAG, manifest: $MANIFEST_VERSION, userscript: $USERSCRIPT_VERSION"
+          if [ "$MANIFEST_VERSION" != "$TAG" ] || [ "$USERSCRIPT_VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match manifest ($MANIFEST_VERSION) and userscript ($USERSCRIPT_VERSION) versions"
+            exit 1
+          fi
+
+      - name: Build release files
+        run: |
+          mkdir dist
+          (cd extension && zip -r "../dist/freshdesk-history-cleaner-${GITHUB_REF_NAME}.zip" .)
+          cp "userscript/Freshdesk History Cleaner.user.js" dist/freshdesk-history-cleaner.user.js
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
+
+  chrome-web-store:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Upload and publish to Chrome Web Store
+        env:
+          EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+        run: npx chrome-webstore-upload-cli@4.0.2 --source extension
+
+  firefox-add-ons:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Submit to Firefox Add-ons
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: npx web-ext@10.10.0 sign --source-dir extension --channel listed --approval-timeout 0
