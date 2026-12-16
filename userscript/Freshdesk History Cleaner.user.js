@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Freshdesk History Cleaner
-// @version      3.1
+// @version      3.2
 // @description  Userscript that hides history repeats in Freshdesk responses for cleaner reading.
 // @author       Noah
 // @homepageURL  https://github.com/PatatjeMC/freshdesk-history-cleaner
